@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>องค์ประกอบศิลป์เบื้องต้น (Introduction to Art Composition)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Sarabun:wght@300;400;700&display=swap');
+
+        :root {
+            --gold: #d4af37;
+            --gold-bright: #f9e2af;
+            --dark-space: #01040a;
+            --cream: #fdfaf5;
+        }
+
+        body { 
+            margin: 0; overflow: hidden; 
+            font-family: 'Sarabun', serif; 
+            background: #000; color: var(--cream); 
+            user-select: none;
+        }
+
+        canvas { display: block; }
+
+        /* UI Overlays */
+        #hud { 
+            position: absolute; top: 52px; left: 16px; 
+            background: rgba(1, 4, 10, 0.98); padding: 24px; 
+            border-radius: 4px; border-left: 5px solid var(--gold); 
+            pointer-events: none; backdrop-filter: blur(15px);
+            font-size: 14px; z-index: 10;
+            box-shadow: 0 15px 40px rgba(0,0,0,1);
+        }
+
+        #toolbar { 
+            position: absolute; top: 52px; right: 16px; 
+            display: flex; flex-direction: column; gap: 16px; z-index: 20;
+        }
+
+        .btn-ui { 
+            width: 60px; height: 60px; border-radius: 50%; 
+            border: 1px solid var(--gold); background: var(--dark-space); 
+            color: var(--gold); font-size: 30px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; 
+            transition: 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        .btn-ui:hover { transform: scale(1.1) rotate(10deg); background: var(--gold); color: white; }
+        .btn-ui.active { background: var(--gold); color: white; box-shadow: 0 0 40px rgba(212, 175, 55, 0.6); }
+
+        #info-panel { 
+            position: absolute; bottom: -500px; left: 0; width: 100%; 
+            background: linear-gradient(to top, #000 100%, transparent);
+            transition: bottom 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+            padding: 70px 40px; box-sizing: border-box; text-align: center; z-index: 30;
+            border-top: 1px solid rgba(212, 175, 55, 0.4);
+        }
+        #info-panel.show { bottom: 0; }
+        #info-panel h2 { 
+            font-family: 'Playfair Display', serif;
+            color: var(--gold); font-size: 42px; margin: 0 0 10px; font-weight: 700;
+        }
+
+        #quiz-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.98); display: none; justify-content: center; align-items: center; z-index: 100;
+            backdrop-filter: blur(20px);
+        }
+        #quiz-modal { 
+            width: 95%; max-width: 650px; background: #050a18; border: 1px solid var(--gold);
+            padding: 50px; border-radius: 0; box-shadow: 0 40px 100px rgba(0,0,0,1);
+        }
+        .choice-btn { 
+            display: block; width: 100%; padding: 22px; margin: 14px 0; text-align: left;
+            background: rgba(255,255,255,0.02); border: 1px solid rgba(212, 175, 55, 0.2); 
+            color: white; cursor: pointer; border-radius: 0; font-size: 18px; transition: 0.3s;
+        }
+        .choice-btn:hover { background: rgba(212, 175, 55, 0.1); border-color: var(--gold); transform: translateX(8px); }
+
+        #joystick-zone { position: absolute; bottom: 50px; left: 50px; width: 150px; height: 150px; display: none; z-index: 50; }
+        #interact-btn { 
+            position: absolute; bottom: 50px; right: 50px; width: 100px; height: 100px; 
+            background: rgba(212, 175, 55, 0.1); border: 2px solid var(--gold); border-radius: 50%; 
+            display: none; justify-content: center; align-items: center; font-size: 40px; z-index: 50;
+        }
+
+        #crosshair { 
+            position: fixed; top: 50%; left: 50%; width: 10px; height: 10px; 
+            border: 1px solid var(--gold); border-radius: 50%; transform: translate(-50%, -50%); 
+            pointer-events: none; mix-blend-mode: difference; z-index: 5;
+        }
+
+        @media (pointer: coarse) {
+            #joystick-zone, #interact-btn { display: flex; }
+            #hud, #crosshair { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="crosshair"></div>
+    <div id="hud">
+        <h1 style="font-family: 'Playfair Display', serif; font-size: 22px; color: var(--gold); margin: 0 0 5px 0; letter-spacing: 1px;">องค์ประกอบศิลป์เบื้องต้น</h1>
+        <div style="font-size: 12px; color: var(--gold); margin-bottom: 15px; opacity: 0.8; font-style: italic;">Introduction to Art Composition</div>
+        • <b>เดิน:</b> WASD / ปุ่มลูกศร<br>
+        • <b>หันมอง:</b> ลากเมาส์<br>
+        • <b>สำรวจภาพ:</b> คลิกที่ผลงาน
+    </div>
+
+    <div id="toolbar">
+        <button id="btn-quiz" class="btn-ui" title="โหมดทดสอบ">🧩</button>
+    </div>
+
+    <div id="info-panel">
+        <span style="position:absolute; top:20px; right:40px; font-size:50px; cursor:pointer; color:var(--gold);" onclick="this.parentElement.classList.remove('show')">×</span>
+        <h2 id="info-title">ชื่อผลงาน</h2>
+        <div style="color:var(--gold); margin-bottom:25px; letter-spacing: 2px; text-transform: uppercase;"><span id="info-author">ศิลปิน</span> | <span id="info-year">ปีที่ค้นพบ</span></div>
+        <p id="info-desc" style="max-width: 1000px; margin: 0 auto; line-height: 2.2; font-size: 19px; font-weight: 300;">รายละเอียด...</p>
+    </div>
+
+    <div id="quiz-overlay">
+        <div id="quiz-modal">
+            <div id="q-text" style="font-size:26px; color:var(--gold); margin-bottom:30px; font-weight:bold; font-family: 'Playfair Display', serif;">คำถาม?</div>
+            <div id="q-choices"></div>
+            <div id="q-expl" style="margin-top: 20px; padding: 20px; border-left: 5px solid var(--gold); background: rgba(255,255,255,0.05); display: none; line-height: 1.8;"></div>
+            <button id="q-next" class="choice-btn" style="background:var(--gold); color:black; font-weight:bold; text-align:center; display:none; margin-top:25px;">ดำเนินการต่อ</button>
+        </div>
+    </div>
+
+    <div id="joystick-zone"></div>
+    <div id="interact-btn">👆</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.9.0/dist/nipplejs.min.js"></script>
+
+    <script>
+        /**
+         * ─── DATA BANK ───
+         */
+        const museumData = [
+            { id: 'p1', title: 'The Golden Ratio', url: 'my_painting1.jpg', w: 453, h: 516, author: 'Euclid / Fibonacci', year: 'ค้นพบเมื่อ 300 ปีก่อนคริสตกาล', desc: 'สัดส่วนทองคำ (1.618) คือกุญแจสำคัญในการสร้างความสมดุลที่ลงตัวที่สุด พบได้ในโครงสร้างธรรมชาติและงานชิ้นเอกของโลก', quiz: [{ q: "ค่าสัดส่วนทองคำคือเท่าไหร่?", choices: ["1.414", "1.618", "3.141", "2.718"], answer: 1, explain: "สัดส่วนทองคำมีค่าประมาณ 1.618" }] },
+            { id: 'p2', title: 'Rule of Thirds', url: 'my_painting2.jpg', w: 1000, h: 578, author: 'John Thomas Smith', year: 'ค้นพบเมื่อ ค.ศ. 1797', desc: 'กฎสามส่วนช่วยสร้างความมีพลัง (Dynamic) โดยการวางจุดสนใจไว้ที่จุดตัดของเส้นแบ่งภาพ 9 ช่อง', quiz: [{ q: "จุดตัด 9 ช่องมีกี่จุด?", choices: ["2 จุด", "3 จุด", "4 จุด", "6 จุด"], answer: 2, explain: "เกิดจากเส้นตัดแนวตั้ง 2 แนวนอน 2" }] },
+            { id: 'p3', title: 'Leading Lines', url: 'my_painting3.jpg', w: 1200, h: 674, author: 'Renaissance Masters', year: 'ค้นพบในช่วง ค.ศ. 1400-1500', desc: 'การใช้เส้นเพื่อไกด์สายตาผู้ชมให้ลึกเข้าไปในภาพ สร้างมิติความลึก (Depth) ให้กับระนาบ 2 มิติ', quiz: [{ q: "เส้นนำสายตาช่วยสร้างอะไร?", choices: ["ความสว่าง", "มิติความลึก", "ความมืด", "ความแบน"], answer: 1, explain: "ช่วยสร้าง Perspective ให้ภาพ" }] },
+            { id: 'p4', title: 'Symmetry Harmony', url: 'my_painting4.jpg', w: 3000, h: 2000, author: 'Ancient Civilizations', year: 'มีต้นกำเนิดตั้งแต่ยุคโบราณ', desc: 'ความสมดุลซ้ายขวาเท่ากันสื่อถึงความศักดิ์สิทธิ์ มั่นคง และอำนาจ มักใช้ในงานสถาปัตยกรรมทางศาสนา', quiz: [{ q: "Symmetry ให้ความรู้สึกอย่างไร?", choices: ["วุ่นวาย", "มั่นคงและสงบ", "ตื่นเต้น", "เศร้า"], answer: 1, explain: "ความสมมาตรให้ความรู้สึกมั่นคง" }] },
+            { id: 'p5', title: 'Color Contrast', url: 'my_painting5.jpg', w: 1000, h: 899, author: 'Sir Isaac Newton', year: 'ค้นพบเมื่อ ค.ศ. 1666', desc: 'การใช้สีคู่ตรงข้ามเพื่อสร้างจุดเด่นที่รุนแรงและน่าจดจำ เช่น สีน้ำเงินตัดกับสีส้ม', quiz: [{ q: "สีคู่ตรงข้ามของสีน้ำเงินคือ?", choices: ["แดง", "เขียว", "ส้ม", "ม่วง"], answer: 2, explain: "สีส้มคือสีคู่ตรงข้ามของสีน้ำเงิน" }] },
+            { id: 'p6', title: 'Negative Space', url: 'my_painting6.jpg', w: 644, h: 874, author: 'Japanese Aesthetics', year: 'ค้นพบในศตวรรษที่ 14', desc: 'พื้นที่ว่างคือลมหายใจของภาพ ช่วยขับเน้นวัตถุหลัก (Positive Space) ให้ดูมีพลังและไม่อึดอัด', quiz: [{ q: "Negative Space คือส่วนใด?", choices: ["วัตถุหลัก", "พื้นที่รอบวัตถุ", "กรอบรูป", "จุดรวมแสง"], answer: 1, explain: "คือพื้นที่ว่างส่งเสริมวัตถุหลัก" }] },
+            { id: 'p7', title: 'Balance & Tension', url: 'my_painting7.jpg', w: 1035, h: 1589, author: 'Bauhaus / Kandinsky', year: 'ค้นพบในช่วงต้น ค.ศ. 1920', desc: 'การสมดุลแบบไม่สมมาตรสร้างความเคลื่อนไหวและความตึงเครียดเชิงสายตาที่น่าสนใจซับซ้อน', quiz: [{ q: "ความสมดุลแบบไม่สมมาตรเรียกว่าอะไร?", choices: ["Symmetry", "Asymmetry", "Radial", "Mosaic"], answer: 1, explain: "เรียกว่า Asymmetrical Balance" }] },
+            { id: 'p8', title: 'Rhythm & Repetition', url: 'my_painting8.jpg', w: 512, h: 408, author: 'Art Movement Masters', year: 'มีมาตลอดประวัติศาสตร์ศิลปะ', desc: 'จังหวะที่เกิดจากการซ้ำของรูปทรงหรือเส้น ช่วยเชื่อมต่อส่วนต่างๆ ของภาพเข้าด้วยกันเหมือนท่วงทำนองดนตรี', quiz: [{ q: "Rhythm เกิดจากอะไร?", choices: ["การซ้ำรูปทรง", "การวาดเพียงจุดเดียว", "การใช้สีดำ", "การลบภาพ"], answer: 0, explain: "การซ้ำก่อให้เกิดจังหวะ" }] },
+            { id: 'p9', title: 'The Last Judgement', url: 'kampang.jpg', w: 912, h: 1024, author: 'Michelangelo Buonarroti', year: 'สร้างเสร็จเมื่อ ค.ศ. 1541', desc: 'ผลงานระดับมาสเตอร์พีซที่แสดงถึงวาระสุดท้ายของมนุษย์ แสดงถึงองค์ประกอบที่ซับซ้อนและทรงพลังที่สุดของโลก', quiz: [{ q: "ใครเป็นศิลปินผู้วาดภาพนี้?", choices: ["Leonardo", "Michelangelo", "Raphael", "Titian"], answer: 1, explain: "Michelangelo รังสรรค์งานนี้บนผนัง Sistine" }] }
+        ];
+
+        let scene, camera, renderer, clock, objects = [];
+        let moveFwd = false, moveBwd = false, moveL = false, moveR = false, isLooking = false, isQuizMode = false;
+        const textureLoader = new THREE.TextureLoader();
+
+        // 🎨 Greek Style Textures
+        function getGreekTexture(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            
+            if(type === 'ceiling') {
+                ctx.fillStyle = '#fdfaf5'; ctx.fillRect(0,0,1024,1024);
+                ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 18;
+                const drawMeander = (y) => {
+                    ctx.beginPath();
+                    for(let x=0; x<1024; x+=80) {
+                        ctx.moveTo(x, y); ctx.lineTo(x+50, y); ctx.lineTo(x+50, y+50);
+                        ctx.lineTo(x+25, y+50); ctx.lineTo(x+25, y+25); ctx.lineTo(x+35, y+25);
+                    } ctx.stroke();
+                };
+                drawMeander(60); drawMeander(914);
+                ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+                ctx.beginPath(); ctx.arc(512, 512, 350, 0, Math.PI*2); ctx.fill();
+                ctx.font = 'bold 220px serif'; ctx.textAlign = 'center';
+                ctx.fillStyle = '#d4af37'; ctx.fillText("🏛", 512, 580);
+            } else if(type === 'marble') {
+                ctx.fillStyle = '#fdfcf0'; ctx.fillRect(0,0,1024,1024);
+                for(let i=0; i<60; i++) {
+                    ctx.strokeStyle = `rgba(160,140,120,${Math.random()*0.15})`;
+                    ctx.lineWidth = 1 + Math.random()*2;
+                    ctx.beginPath(); ctx.moveTo(Math.random()*1024, 0); ctx.bezierCurveTo(Math.random()*1024, 512, Math.random()*1024, 512, Math.random()*1024, 1024); ctx.stroke();
+                }
+            } else if(type === 'wall') {
+                ctx.fillStyle = '#01040a'; ctx.fillRect(0,0,1024,1024);
+                ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 20; ctx.strokeRect(30,30,964,964);
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createArtFallback(title) {
+            const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0,0,512,512);
+            ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 15; ctx.strokeRect(40,40,432,432);
+            ctx.fillStyle = '#d4af37'; ctx.font = 'bold 32px Sarabun'; ctx.textAlign = 'center'; 
+            ctx.fillText("ไม่พบไฟล์ภาพ", 256, 230);
+            ctx.font = 'bold 36px Sarabun'; ctx.fillText(title, 256, 290);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x010101);
+            scene.fog = new THREE.Fog(0x010101, 10, 50);
+
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.7, 5); 
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.9; // ลด Exposure เพื่อให้มืดแกลม
+            document.body.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            createGallery();
+            setupLights();
+            setupControls();
+            setupMobile();
+            animate();
+        }
+
+        function createGallery() {
+            const roomW = 22, roomH = 15, roomD = 35;
+
+            // Floor
+            const floorTex = getGreekTexture('marble');
+            floorTex.repeat.set(4, 7); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), new THREE.MeshStandardMaterial({map: floorTex, roughness: 0.15, metalness: 0.1}));
+            floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+
+            // Rug
+            const rug = new THREE.Mesh(new THREE.PlaneGeometry(10, 20), new THREE.MeshStandardMaterial({map: getGreekTexture('rug'), roughness: 0.95}));
+            rug.position.set(0, 0.04, 0); rug.rotation.x = -Math.PI/2; scene.add(rug);
+
+            // Walls
+            const wallMat = new THREE.MeshStandardMaterial({map: getGreekTexture('wall'), roughness: 0.8});
+            const configs = [
+                { s: [roomW, roomH], p: [0, roomH/2, -roomD/2], r: [0, 0] },     
+                { s: [roomW, roomH], p: [0, roomH/2, roomD/2], r: [0, Math.PI] }, 
+                { s: [roomD, roomH], p: [-roomW/2, roomH/2, 0], r: [0, Math.PI/2] }, 
+                { s: [roomD, roomH], p: [roomW/2, roomH/2, 0], r: [0, -Math.PI/2] }  
+            ];
+            configs.forEach(c => {
+                const wall = new THREE.Mesh(new THREE.PlaneGeometry(c.s[0], c.s[1]), wallMat);
+                wall.position.set(c.p[0], c.p[1], c.p[2]); wall.rotation.y = c.r[1];
+                wall.receiveShadow = true; scene.add(wall);
+            });
+
+            // Ceiling
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), new THREE.MeshStandardMaterial({map: getGreekTexture('ceiling'), roughness: 0.7}));
+            ceiling.position.y = roomH; ceiling.rotation.x = Math.PI/2; scene.add(ceiling);
+
+            // Placements
+            const placements = [
+                { id: 'p1', pos: [-10.85, 5.5, -9], rot: [0, Math.PI/2] }, 
+                { id: 'p2', pos: [-10.85, 5.5, 0], rot: [0, Math.PI/2] },
+                { id: 'p3', pos: [-10.85, 5.5, 9], rot: [0, Math.PI/2] },
+                { id: 'p4', pos: [10.85, 5.5, -9], rot: [0, -Math.PI/2] }, 
+                { id: 'p5', pos: [10.85, 5.5, 0], rot: [0, -Math.PI/2] },
+                { id: 'p6', pos: [10.85, 5.5, 9], rot: [0, -Math.PI/2] },
+                { id: 'p7', pos: [-5, 5.5, -17.35], rot: [0, 0] },        
+                { id: 'p8', pos: [5, 5.5, -17.35], rot: [0, 0] },
+                { id: 'p9', pos: [0, 7.5, 17.35], rot: [0, Math.PI] }
+            ];
+
+            placements.forEach(place => {
+                const data = museumData.find(d => d.id === place.id);
+                if(!data) return;
+
+                const group = new THREE.Group();
+                const isMural = data.id === 'p9';
+                const targetScale = isMural ? 12.5 : 4.8;
+                const aspect = data.w / data.h;
+                
+                let artW, artH;
+                if (aspect >= 1) { artW = targetScale; artH = targetScale / aspect; }
+                else { artH = targetScale; artW = targetScale * aspect; }
+                if(isMural) { artH = 13; artW = 13 * aspect; }
+
+                const frameMat = new THREE.MeshStandardMaterial({color: 0xd4af37, metalness: 1, roughness: 0.05});
+                const outer = new THREE.Mesh(new THREE.BoxGeometry(artW + 0.8, artH + 0.8, 0.4), frameMat);
+                const inner = new THREE.Mesh(new THREE.BoxGeometry(artW + 0.1, artH + 0.1, 0.42), new THREE.MeshStandardMaterial({color: 0x000000}));
+                
+                const artMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
+                textureLoader.load(data.url, (tex) => {
+                    tex.encoding = THREE.sRGBEncoding; artMat.map = tex; artMat.color.set(0xffffff); artMat.needsUpdate = true;
+                }, undefined, () => { artMat.map = createArtFallback(data.title); artMat.needsUpdate = true; });
+
+                const art = new THREE.Mesh(new THREE.PlaneGeometry(artW, artH), artMat);
+                art.position.z = 0.25;
+
+                group.add(outer, inner, art);
+                group.position.set(place.pos[0], place.pos[1], place.pos[2]);
+                group.rotation.y = place.rot[1];
+                group.userData = data;
+                scene.add(group);
+                objects.push(group);
+
+                // Reduced intensity spotlights to avoid whiteout
+                const spot = new THREE.SpotLight(0xfffaf0, isMural ? 12 : 5, 40, 0.6, 1.0);
+                const lightDist = 10;
+                const lx = place.pos[0] + (Math.sin(place.rot[1]) * lightDist);
+                const lz = place.pos[2] + (Math.cos(place.rot[1]) * lightDist);
+                spot.position.set(lx, 13, lz);
+                spot.target = group;
+                scene.add(spot);
+            });
+
+            // Pillars
+            const pillarGeo = new THREE.CylinderGeometry(0.45, 0.6, 15, 32);
+            const pillarMat = new THREE.MeshStandardMaterial({color: 0xfffef5, roughness: 0.1});
+            [[-10.5, -17], [10.5, -17], [-10.5, 17], [10.5, 17], [-10.5, -5], [10.5, -5], [-10.5, 5], [10.5, 5]].forEach(p => {
+                const col = new THREE.Mesh(pillarGeo, pillarMat);
+                col.position.set(p[0], 7.5, p[1]); scene.add(col);
+            });
+        }
+
+        function setupLights() {
+            // Low ambient for dark gallery feel
+            scene.add(new THREE.AmbientLight(0xffffff, 0.1));
+            // Faint ceiling point lights
+            for(let i=0; i<8; i++) {
+                const p = new THREE.PointLight(0xffeebb, 0.4, 30);
+                p.position.set(i % 2 === 0 ? -8 : 8, 14, -15 + i*5);
+                scene.add(p);
+            }
+        }
+
+        function setupControls() {
+            const kd = (e) => { switch(e.code) { case 'KeyW': moveFwd = true; break; case 'KeyS': moveBwd = true; break; case 'KeyA': moveL = true; break; case 'KeyD': moveR = true; break; } };
+            const ku = (e) => { switch(e.code) { case 'KeyW': moveFwd = false; break; case 'KeyS': moveBwd = false; break; case 'KeyA': moveL = false; break; case 'KeyD': moveR = false; break; } };
+            window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+            document.addEventListener('mousedown', () => isLooking = true);
+            document.addEventListener('mouseup', () => isLooking = false);
+            document.addEventListener('mousemove', (e) => {
+                if(isLooking) {
+                    camera.rotation.y -= e.movementX * 0.0022; camera.rotation.x -= e.movementY * 0.0022;
+                    camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x));
+                    camera.rotation.order = 'YXZ';
+                }
+            });
+            document.addEventListener('click', (e) => { if(e.target.tagName === 'CANVAS') interact(); });
+            document.getElementById('btn-quiz').onclick = function() {
+                isQuizMode = !isQuizMode; this.classList.toggle('active');
+                showToast(isQuizMode ? "เข้าสู่โหมดทดสอบความรู้" : "เดินชมผลงานศิลปะ");
+            };
+        }
+
+        function setupMobile() {
+            const manager = nipplejs.create({ zone: document.getElementById('joystick-zone'), mode: 'static', position: {left: '70px', bottom: '70px'}, color: 'gold', size: 110 });
+            manager.on('move', (e, d) => { moveFwd = d.vector.y > 0.2; moveBwd = d.vector.y < -0.2; moveL = d.vector.x < -0.2; moveR = d.vector.x > 0.2; });
+            manager.on('end', () => moveFwd = moveBwd = moveL = moveR = false);
+            document.getElementById('interact-btn').addEventListener('touchstart', (e) => { e.preventDefault(); interact(); });
+        }
+
+        function interact() {
+            const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(0,0), camera);
+            const hits = ray.intersectObjects(objects, true);
+            if(hits.length > 0) {
+                let t = hits[0].object; while(t.parent && !t.userData.id) t = t.parent;
+                if(isQuizMode) showQuiz(t.userData); else showInfo(t.userData);
+            }
+        }
+
+        function showInfo(d) {
+            document.getElementById('info-title').innerText = d.title;
+            document.getElementById('info-author').innerText = d.author;
+            document.getElementById('info-year').innerText = d.year;
+            document.getElementById('info-desc').innerText = d.desc;
+            document.getElementById('info-panel').classList.add('show');
+        }
+
+        function showQuiz(d) {
+            if(!d.quiz || d.quiz.length === 0) return;
+            const quiz = d.quiz[Math.floor(Math.random() * d.quiz.length)];
+            const overlay = document.getElementById('quiz-overlay');
+            const qChoices = document.getElementById('q-choices'); 
+            const qExpl = document.getElementById('q-expl');
+            const qNext = document.getElementById('q-next');
+            document.getElementById('q-text').innerText = quiz.q; 
+            qChoices.innerHTML = ''; qExpl.style.display = 'none'; qNext.style.display = 'none';
+            quiz.choices.forEach((c, i) => {
+                const btn = document.createElement('button'); btn.className = 'choice-btn'; btn.innerText = c;
+                btn.onclick = () => {
+                    if(qExpl.style.display === 'block') return;
+                    const correct = i === quiz.answer;
+                    btn.style.borderColor = correct ? '#4ade80' : '#f87171';
+                    btn.style.background = correct ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)';
+                    qExpl.innerText = (correct ? "✨ ยอดเยี่ยม! " : "🥀 ลองทบทวนดูอีกครั้ง.. ") + quiz.explain;
+                    qExpl.style.display = 'block'; qNext.style.display = 'block';
+                };
+                qChoices.appendChild(btn);
+            });
+            overlay.style.display = 'flex';
+            qNext.onclick = () => overlay.style.display = 'none';
+        }
+
+        function showToast(m) {
+            const t = document.createElement('div');
+            t.style = "position:fixed; bottom:110px; left:50%; transform:translateX(-50%); background:var(--gold); color:black; padding:12px 30px; border-radius:2px; font-weight:bold; z-index:2000; box-shadow: 0 5px 25px rgba(0,0,0,0.4); text-transform: uppercase; letter-spacing: 1px;";
+            t.innerText = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2500);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta(); const s = 6 * dt;
+            if(moveFwd) camera.translateZ(-s); if(moveBwd) camera.translateZ(s);
+            if(moveL) camera.translateX(-s); if(moveR) camera.translateX(s);
+            camera.position.y = 1.7;
+            camera.position.x = Math.max(-10, Math.min(10, camera.position.x));
+            camera.position.z = Math.max(-16, Math.min(16, camera.position.z));
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        init();
+    </script>
+</body>
+</html>
